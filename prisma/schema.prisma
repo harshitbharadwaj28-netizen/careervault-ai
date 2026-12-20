@@ -1,0 +1,156 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum ExperienceType {
+  JOB
+  INTERN
+  PROJECT
+}
+
+enum ApplicationStatus {
+  DRAFT
+  APPLIED
+  INTERVIEWING
+  OFFER
+  REJECTED
+}
+
+model User {
+  id           String           @id @default(uuid())
+  email        String           @unique
+  passwordHash String
+  role         Role             @default(USER)
+  name         String
+  headline     String?
+  phone        String?
+  location     String?
+  linkedinUrl  String?
+  githubUrl    String?
+  portfolioUrl String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  educations      Education[]
+  certifications  Certification[]
+  experiences     Experience[]
+  jobApplications JobApplication[]
+}
+
+model Education {
+  id           String   @id @default(uuid())
+  userId       String
+  institution  String
+  degree       String
+  fieldOfStudy String?
+  startYear    Int
+  endYear      Int?
+  grade        String?
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Certification {
+  id            String   @id @default(uuid())
+  userId        String
+  title         String
+  issuer        String
+  issueDate     String?
+  expiryDate    String?
+  credentialUrl String?
+  createdAt     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Experience {
+  id           String         @id @default(uuid())
+  userId       String
+  type         ExperienceType
+  title        String
+  organization String
+  location     String?
+  startDate    String
+  endDate      String?
+  isCurrent    Boolean        @default(false)
+  url          String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bullets WorkBullet[]
+
+  @@index([userId])
+}
+
+model WorkBullet {
+  id             String   @id @default(uuid())
+  experienceId   String
+  actionText     String   @db.Text
+  metricText     String?
+  skillTags      String[]
+  embedding      Float[]
+  embeddingModel String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  experience Experience @relation(fields: [experienceId], references: [id], onDelete: Cascade)
+
+  @@index([experienceId])
+}
+
+model JobApplication {
+  id              String            @id @default(uuid())
+  userId          String
+  companyName     String
+  roleTitle       String
+  rawJD           String            @db.Text
+  extractedSkills Json?
+  baselineScore   Float?
+  tailoredScore   Float?
+  status          ApplicationStatus @default(DRAFT)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  generatedResume GeneratedResume?
+
+  @@index([userId])
+}
+
+model GeneratedResume {
+  id                  String   @id @default(uuid())
+  jobApplicationId    String   @unique
+  tailoredSummary     String   @db.Text
+  selectedSkills      String[]
+  selectedBulletsJson Json
+  designConfigJson    Json
+  versionNumber       Int      @default(1)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  jobApplication JobApplication @relation(fields: [jobApplicationId], references: [id], onDelete: Cascade)
+}
+
+model SystemSetting {
+  key            String   @id
+  encryptedValue String   @db.Text
+  isSecret       Boolean  @default(false)
+  updatedAt      DateTime @updatedAt
+}
